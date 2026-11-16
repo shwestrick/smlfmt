@@ -59,7 +59,14 @@ struct
       fun loop lines (currLine, currLen) toks =
         case toks of
           tok :: remaining =>
-            if currLen + String.size tok + 1 > desiredWidth then
+            if
+              currLen + String.size tok + 1 > desiredWidth
+              andalso not (List.null currLine)
+            then
+              (** Note: if the current line is empty, then we have to put the
+                * token on it regardless of how long it is. Otherwise we would
+                * never make progress.
+                *)
               loop (finishLine currLine :: lines) ([], 0) toks
             else
               loop lines (tok :: currLine, currLen + String.size tok + 1)

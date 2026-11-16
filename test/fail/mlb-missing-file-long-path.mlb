@@ -1,0 +1,5 @@
+(* A missing file is an error. The path here is deliberately long, because
+ * reporting an error which mentioned a path wider than the terminal used
+ * to hang. *)
+$(SML_LIB)/basis/basis.mlb
+this-file-does-not-exist-and-its-name-is-much-longer-than-the-width-of-the-terminal-when-reporting-errors.sml
