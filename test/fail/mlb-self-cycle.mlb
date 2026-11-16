@@ -1,0 +1,2 @@
+(* an .mlb may not include itself *)
+mlb-self-cycle.mlb

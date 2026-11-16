@@ -239,7 +239,9 @@ struct
         let
           val {result = path, used} = expandAndJoin (#dir ctx) path
         in
-          if skipBasis andalso List.exists (fn k => k = "SML_LIB") used then
+          if
+            skipBasis andalso List.exists (fn k => k = "SML_LIB") used
+          then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(basis files are skipped)\n")
             ; ( mlbCache
@@ -248,14 +250,26 @@ struct
               , []
               )
             )
-          else if shouldSkip path then
+          else if
+            shouldSkip path
+          then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(within a requested skipped path)\n")
             ; skippedSomeMLB := true
             ; (mlbCache, emptyBasis, [])
             )
-          else if FilePathDict.contains mlbCache path then
+          else if
+            FilePathDict.contains mlbCache path
+          then
             (mlbCache, FilePathDict.lookup mlbCache path, [])
+          else if
+            List.exists (fn p => FilePathKey.compare (p, path) = EQUAL)
+              (#parents ctx)
+          then
+            (** this file is still in the middle of being loaded *)
+            ( errFun "Basis forms a cycle"
+            ; raise Fail "ParseAllSMLFromMLB bug: errFun should not return"
+            )
           else
             let
               val _ = printErr ("loading  " ^ FilePath.toUnixPath path ^ "\n")
