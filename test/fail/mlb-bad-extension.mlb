@@ -1,0 +1,4 @@
+(* paths need a recognized extension *)
+$(SML_LIB)/basis/basis.mlb
+mlb-eof/a.sml
+mlb-eof/a.txt

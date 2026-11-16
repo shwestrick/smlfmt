@@ -140,7 +140,7 @@ struct
             SOME t => success t
           | NONE =>
               error
-                { pos = src
+                { pos = slice (start, i)
                 , what = "Missing or invalid file extension in path."
                 , explain = SOME "Valid extensions are: .mlb .sml .sig .fun .ML"
                 }
