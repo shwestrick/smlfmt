@@ -50,7 +50,10 @@ def run_test(path, expect_success=True):
   out, err = process.communicate()
   succeeded = (process.returncode == 0)
   okay = (expect_success == succeeded)
-  return okay
+  # A test which is expected to fail should do so gracefully, by reporting an
+  # error. Crashing with an unhandled exception doesn't count.
+  crashed = 'unhandled exception' in (out.decode() + err.decode()).lower()
+  return okay and not crashed
 
 def run_test_expect_success(path):
   return run_test(path, expect_success=True)

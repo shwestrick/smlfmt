@@ -57,16 +57,34 @@ struct
       raise Fail ("Bug in parser " ^ fname ^ ": position out of bounds??")
 
 
+  (** Report an error at token i. If we've run out of tokens, then report
+    * an unexpected end-of-file instead, pointing at the last token.
+    *)
+  fun errorAt_ toks i {what, explain} =
+    if i < Seq.length toks then
+      ParserUtils.error
+        { pos = MLBToken.getSource (Seq.nth toks i)
+        , what = what
+        , explain = explain
+        }
+    else if Seq.length toks = 0 then
+      raise Fail "MLBParser bug! see errorAt_: no tokens"
+    else
+      ParserUtils.error
+        { pos = MLBToken.getSource (Seq.nth toks (Seq.length toks - 1))
+        , what = "Unexpected end of file."
+        , explain = if what = "Unexpected token." then explain else SOME what
+        }
+
+
   fun parse_SMLReserved toks rc i =
     if isSMLReserved_ toks rc i then
       (i + 1, Seq.nth toks i)
     else
-      ParserUtils.error
-        { pos = MLBToken.getSource (Seq.nth toks i)
-        , what =
-            "Unexpected token. Expected to see " ^ "'"
-            ^ Token.reservedToString rc ^ "'"
-        , explain = NONE
+      errorAt_ toks i
+        { what = "Unexpected token."
+        , explain = SOME
+            ("Expected to see " ^ "'" ^ Token.reservedToString rc ^ "'")
         }
 
 
@@ -84,9 +102,8 @@ struct
     if checkSML toks Token.isStrIdentifier i then
       (i + 1, Seq.nth toks i)
     else
-      ParserUtils.error
-        { pos = MLBToken.getSource (Seq.nth toks i)
-        , what = "Expected structure identifier."
+      errorAt_ toks i
+        { what = "Expected structure identifier."
         , explain = SOME
             "Must be alphanumeric, and cannot start with a\
             \ prime (')"
@@ -97,9 +114,8 @@ struct
     if checkSML toks Token.isStrIdentifier i then
       (i + 1, Seq.nth toks i)
     else
-      ParserUtils.error
-        { pos = MLBToken.getSource (Seq.nth toks i)
-        , what = "Expected signature identifier."
+      errorAt_ toks i
+        { what = "Expected signature identifier."
         , explain = SOME
             "Must be alphanumeric, and cannot start with a\
             \ prime (')"
@@ -110,9 +126,8 @@ struct
     if checkSML toks Token.isStrIdentifier i then
       (i + 1, Seq.nth toks i)
     else
-      ParserUtils.error
-        { pos = MLBToken.getSource (Seq.nth toks i)
-        , what = "Expected functor identifier."
+      errorAt_ toks i
+        { what = "Expected functor identifier."
         , explain = SOME
             "Must be alphanumeric, and cannot start with a\
             \ prime (')"
@@ -123,9 +138,8 @@ struct
     if checkSML toks Token.isStrIdentifier i then
       (i + 1, Seq.nth toks i)
     else
-      ParserUtils.error
-        { pos = MLBToken.getSource (Seq.nth toks i)
-        , what = "Expected basis identifier."
+      errorAt_ toks i
+        { what = "Expected basis identifier."
         , explain = SOME
             "Must be alphanumeric, and cannot start with a\
             \ prime (')"
@@ -133,14 +147,8 @@ struct
 
 
   fun parse_stringConstant toks i =
-    if checkSML toks Token.isStringConstant i then
-      (i + 1, Seq.nth toks i)
-    else
-      ParserUtils.error
-        { pos = MLBToken.getSource (Seq.nth toks i)
-        , what = "Expected string literal."
-        , explain = NONE
-        }
+    if checkSML toks Token.isStringConstant i then (i + 1, Seq.nth toks i)
+    else errorAt_ toks i {what = "Expected string literal.", explain = NONE}
 
 
   fun parse_oneOrMoreDelimitedBySMLReserved (toks: tokens) {parseElem, delim} i =
@@ -219,9 +227,8 @@ struct
         else if isSMLReserved Token.Let i then
           parse_let (tok i) (i + 1)
         else
-          ParserUtils.error
-            { pos = MLBToken.getSource (tok i)
-            , what = "Unexpected token."
+          errorAt_ toks i
+            { what = "Unexpected token."
             , explain = SOME "Expected beginning of basis expression."
             }
 
@@ -509,9 +516,8 @@ struct
         else if isSMLReserved Token.Functor i then
           parse_decFunctor (tok i) (i + 1)
         else
-          ParserUtils.error
-            { pos = MLBToken.getSource (tok i)
-            , what = "Unexpected token."
+          errorAt_ toks i
+            { what = "Unexpected token."
             , explain = SOME "Expected beginning of basis declaration."
             }
 
@@ -577,9 +583,8 @@ struct
         if i >= Seq.length toks then
           ()
         else
-          ParserUtils.error
-            { pos = MLBToken.getSource (Seq.nth toks i)
-            , what = "Unexpected token."
+          errorAt_ toks i
+            { what = "Unexpected token."
             , explain = SOME "Invalid start of basis declaration!"
             }
     in

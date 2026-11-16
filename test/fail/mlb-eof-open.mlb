@@ -1,0 +1,3 @@
+(* open needs at least one basis identifier *)
+$(SML_LIB)/basis/basis.mlb
+open

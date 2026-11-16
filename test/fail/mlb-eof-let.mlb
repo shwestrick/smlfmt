@@ -1,0 +1,3 @@
+(* incomplete let *)
+$(SML_LIB)/basis/basis.mlb
+basis B = let mlb-eof/a.sml in
