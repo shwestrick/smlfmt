@@ -41,14 +41,23 @@ MAIN = os.path.join(ROOT, 'smlfmt')
 
 # A test can supply extra command-line arguments in a file alongside it named
 # `<test>.args`, for example `foo.mlb.args` for the test `foo.mlb`. Within
-# this file, `{dir}` is replaced by the directory containing the test.
+# this file, the following are replaced:
+#   {dir}       absolute path of the directory containing the test
+#   {reldir}    the same directory, relative to the root of the repository
+#               (which is the working directory that tests are run in)
+#   {rootname}  the name of the root directory of the repository, so that
+#               `../{rootname}` is another way of writing `.`
 def extra_args(path):
   args_path = path + '.args'
   if not os.path.isfile(args_path):
     return []
   with open(args_path) as f:
     contents = f.read()
-  return shlex.split(contents.replace('{dir}', os.path.dirname(path)))
+  contents = contents.replace('{dir}', os.path.dirname(path))
+  contents = contents.replace('{reldir}',
+    os.path.relpath(os.path.dirname(path), ROOT))
+  contents = contents.replace('{rootname}', os.path.basename(ROOT))
+  return shlex.split(contents)
 
 # Similarly, a test can override environment variables with a file named
 # `<test>.env`, containing lines of the form `KEY=VALUE`.
@@ -66,9 +75,12 @@ def test_env(path):
 TIMEOUT_SECONDS = 60
 
 def run_test(path, expect_success=True):
-  cmd = [MAIN, '--preview-only', '--safety-check'] + extra_args(path) + [path]
+  # Tests are run from the root of the repository, and the test is given as a
+  # relative path, as a user typically would.
+  cmd = [MAIN, '--preview-only', '--safety-check'] + extra_args(path) + \
+    [os.path.relpath(path, ROOT)]
   process = subprocess.Popen(cmd, stdout=subprocess.PIPE,
-    stderr=subprocess.PIPE, env=test_env(path))
+    stderr=subprocess.PIPE, env=test_env(path), cwd=ROOT)
   try:
     out, err = process.communicate(timeout=TIMEOUT_SECONDS)
   except subprocess.TimeoutExpired:

@@ -38,7 +38,19 @@ sig
   val sameFile: filepath * filepath -> bool
 
   (** isPrefix (a, b): true iff a equals b, or b is inside the directory a.
-    * Both paths should be normalized before calling.
+    *
+    * This is a comparison of the paths themselves; it doesn't consult the
+    * file system. For the answer to be meaningful, both paths must be
+    *   (1) normalized (see `normalize`), and
+    *   (2) absolute.
+    *
+    * Relative paths can't be compared reliably, even when normalized. A
+    * relative path might be compared against an absolute one (`lib` and
+    * `/home/me/proj/lib` could be the same directory), and a normalized
+    * relative path may still begin with `..` (`file.sml` is inside of `..`,
+    * and `../../x` is not inside of `..`, but neither is apparent from the
+    * paths alone). So, callers should first make relative paths absolute by
+    * joining them onto the directory they are relative to.
     *)
   val isPrefix: filepath * filepath -> bool
 end =

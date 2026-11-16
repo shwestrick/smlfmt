@@ -97,10 +97,28 @@ struct
     let
       open MLBAst
 
-      val skipNorm = Seq.map FilePath.normalize additionalSkipPaths
+      (** To decide whether or not a path is within a skipped path, both need
+        * to be absolute (see FilePath.isPrefix). So, we interpret relative
+        * paths as being relative to the current working directory. This is
+        * only for the purpose of the comparison: elsewhere, paths are left
+        * in terms of how the user wrote them.
+        *)
+      val cwd = FilePath.fromUnixPath
+        (OS.Path.toUnixPath (OS.FileSys.getDir ()))
+
+      fun makeAbsolute path =
+        FilePath.normalize
+          (if FilePath.isAbsolute path then path else FilePath.join (cwd, path))
+
+      val skipAbsolute = Seq.map makeAbsolute additionalSkipPaths
 
       fun shouldSkip path =
-        Seq.exists (fn skipPath => FilePath.isPrefix (skipPath, path)) skipNorm
+        let
+          val path = makeAbsolute path
+        in
+          Seq.exists (fn skipPath => FilePath.isPrefix (skipPath, path))
+            skipAbsolute
+        end
 
       type asts = fileResult list
 
