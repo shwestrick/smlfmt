@@ -24,3 +24,24 @@ val _ = List.app checkPrefix
   , ("project", "project-other/file.sml", false)
   , ("project", "other/project/file.sml", false)
   ]
+
+fun checkDirname (path, expected) =
+  let
+    val actual = FilePath.toUnixPath
+      (FilePath.dirname (FilePath.fromUnixPath path))
+  in
+    if actual = expected then
+      ()
+    else
+      raise Fail
+        ("Unexpected dirname for " ^ path ^ ": got " ^ actual ^ ", expected "
+         ^ expected)
+  end
+
+val _ = List.app checkDirname
+  [ ("path/to/file", "path/to")
+  , ("file", ".")
+  , ("/path/to/file", "/path/to")
+  , ("/path", "/")
+  , ("/", "/")
+  ]

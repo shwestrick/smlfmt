@@ -14,6 +14,12 @@ sig
   val toFields: filepath -> string list
   val fromFields: string list -> filepath
 
+  (** The directory containing the given path, e.g.
+    *    path/to/file    ==>    path/to
+    *    file            ==>    .
+    *    /file           ==>    /
+    * The root directory is its own parent.
+    *)
   val dirname: filepath -> filepath
   val basename: filepath -> filepath
 
@@ -73,6 +79,11 @@ struct
     case fields of
       [] => raise Fail "FilePath bug (dirname: empty path)"
     | [_] => ["."]
+    (** The parent of a file in the root directory is the root, as is the
+      * parent of the root itself. (Without this case we would produce the
+      * path with the single field "", which is the empty string.)
+      *)
+    | [_, ""] => ["", ""]
     | _ :: rest => rest
 
   fun basename (fields: filepath) =

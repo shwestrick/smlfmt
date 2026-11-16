@@ -30,7 +30,7 @@ MAKE_CMD = ['make', '-C', ROOT, 'smlfmt']
 run_must_succeed(MAKE_CMD)
 info('built parser successfully')
 
-info('checking FilePath prefix matching...')
+info('running FilePath unit tests...')
 with tempfile.TemporaryDirectory(prefix='smlfmt-test-') as unit_dir:
   unit_exe = os.path.join(unit_dir, 'file-path')
   run_must_succeed(['mlton', '-output', unit_exe,
@@ -38,6 +38,10 @@ with tempfile.TemporaryDirectory(prefix='smlfmt-test-') as unit_dir:
   run_must_succeed([unit_exe])
 
 MAIN = os.path.join(ROOT, 'smlfmt')
+
+info('checking skipped paths through symlinks...')
+SKIP_SYMLINKS_TEST = os.path.join(ROOT, 'test', 'skip-symlinks.py')
+run_must_succeed([sys.executable, SKIP_SYMLINKS_TEST, MAIN])
 
 # A test can supply extra command-line arguments in a file alongside it named
 # `<test>.args`, for example `foo.mlb.args` for the test `foo.mlb`. Within

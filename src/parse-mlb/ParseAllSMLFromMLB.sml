@@ -112,12 +112,42 @@ struct
 
       val skipAbsolute = Seq.map makeAbsolute additionalSkipPaths
 
+      (** Resolve symlinks for comparison only. A skipped dependency needn't
+        * exist: resolve its nearest accessible ancestor and retain the
+        * remaining components. In the worst case that ancestor is the root,
+        * which is its own parent, and then the path is left unchanged.
+        *)
+      fun resolvePath path =
+        FilePath.normalize (FilePath.fromUnixPath (OS.Path.toUnixPath
+          (OS.FileSys.fullPath (FilePath.toHostPath path))))
+        handle OS.SysErr _ =>
+          let
+            val parent = FilePath.dirname path
+          in
+            if FilePath.sameFile (parent, path) then
+              path
+            else
+              FilePath.normalize
+                (FilePath.join (resolvePath parent, FilePath.basename path))
+          end
+
+      val skipResolved = Seq.map resolvePath skipAbsolute
+
       fun shouldSkip path =
         let
           val path = makeAbsolute path
         in
           Seq.exists (fn skipPath => FilePath.isPrefix (skipPath, path))
             skipAbsolute
+          orelse
+          (Seq.length skipResolved > 0
+           andalso
+           let
+             val resolved = resolvePath path
+           in
+             Seq.exists (fn skipPath => FilePath.isPrefix (skipPath, resolved))
+               skipResolved
+           end)
         end
 
       type asts = fileResult list
