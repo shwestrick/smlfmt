@@ -186,7 +186,7 @@ struct
         ]
 
       fun exportsTopLevelFixities path =
-        case List.rev (FilePath.toFields path) of
+        case List.rev (FilePath.toFields (FilePath.normalize path)) of
           name :: "basis" :: _ =>
             List.exists (fn n => n = name) basisLibsWithTopLevelFixities
         | _ => false

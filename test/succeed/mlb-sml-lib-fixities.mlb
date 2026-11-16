@@ -2,3 +2,7 @@
 local $(SML_LIB)/basis/default.mlb in mlb-sml-lib/uses-cons.sml end
 local $(SML_LIB)/basis/basis-1997.mlb in mlb-sml-lib/uses-cons.sml end
 local $(SML_LIB)/basis/basis-2002.mlb in mlb-sml-lib/uses-cons.sml end
+
+(* redundant path components must not hide the basis library's fixities *)
+local $(SML_LIB)/basis/./basis.mlb in mlb-sml-lib/uses-cons.sml end
+local $(SML_LIB)/basis/libs/../basis.mlb in mlb-sml-lib/uses-cons.sml end
