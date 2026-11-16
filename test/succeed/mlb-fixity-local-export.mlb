@@ -1,0 +1,9 @@
+(* fixities declared in the `in` part of a local must be exported, even when
+ * an .mlb is included after the .sml that declares them *)
+$(SML_LIB)/basis/basis.mlb
+local
+in
+  mlb-fixity/infixes.sml
+  mlb-fixity/empty.mlb
+end
+mlb-fixity/uses-infix.sml

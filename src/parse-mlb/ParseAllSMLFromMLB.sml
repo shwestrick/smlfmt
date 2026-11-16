@@ -30,9 +30,11 @@ struct
 
   structure VarKey =
   struct
-    type t = Token.t
+    type t = MLBToken.t
+    fun toString tok =
+      Source.toString (MLBToken.getSource tok)
     fun compare (tok1, tok2) =
-      String.compare (Token.toString tok1, Token.toString tok2)
+      String.compare (toString tok1, toString tok2)
   end
 
   structure FilePathKey =
@@ -46,24 +48,28 @@ struct
   structure FilePathDict = Dict(FilePathKey)
 
   (** For the purposes of parsing, we only need to remember infix definitions
-    * across source files.
+    * across source files, together with the bases bound to basis identifiers
+    * (`basis B = ...`), so that `open B` can bring fixities into scope.
     *
-    * TODO: FIX: a basis also needs to be explicit about what it has set nonfix!
-    * (When merging bases, if the second basis sets an identifier nonfix, then
-    * the previous basis infix is overridden.)
+    * Explicit nonfix declarations are remembered in the InfixDict, so merging
+    * a basis that sets an identifier nonfix overrides an earlier infix.
     *)
-  type basis = {fixities: InfixDict.t}
-  fun newScope ({fixities}: basis) = {fixities = InfixDict.newScope fixities}
-  fun popScope ({fixities}: basis) : {old: basis, popped: basis} =
-    let val {old, popped} = InfixDict.popScope fixities
-    in {old = {fixities = old}, popped = {fixities = popped}}
-    end
+  datatype basis =
+    Basis of {fixities: InfixDict.t, bases: basis VarDict.t}
 
-  val emptyBasis = {fixities = InfixDict.empty}
-  val initialTopLevelBasis = {fixities = InfixDict.initialTopLevel}
+  fun fixitiesOf (Basis {fixities, ...}) = fixities
+  fun basesOf (Basis {bases, ...}) = bases
 
+  val emptyBasis = Basis {fixities = InfixDict.empty, bases = VarDict.empty}
+  val initialTopLevelBasis =
+    Basis {fixities = InfixDict.initialTopLevel, bases = VarDict.empty}
+
+  (** Definitions of b2 take precedence over b1. *)
   fun mergeBases (b1: basis, b2: basis) =
-    {fixities = InfixDict.merge (#fixities b1, #fixities b2)}
+    Basis
+      { fixities = InfixDict.merge (fixitiesOf b1, fixitiesOf b2)
+      , bases = VarDict.unionWith #2 (basesOf b1, basesOf b2)
+      }
 
   type context =
     { parents: FilePath.t list
@@ -127,19 +133,45 @@ struct
         end
 
 
-      fun doSML (ctx: context) (basis, path, errFun) =
+      fun unboundBasisError (ctx: context) basid =
+        ParserUtils.error
+          { pos = MLBToken.getSource basid
+          , what = "Unbound basis identifier: " ^ VarKey.toString basid
+          , explain = SOME
+              ("In file: "
+               ^
+               (case #parents ctx of
+                  p :: _ => FilePath.toUnixPath p
+                | [] => "(unknown)"))
+          }
+
+      fun lookupBasis ctx (env: basis) basid =
+        case VarDict.find (basesOf env) basid of
+          SOME b => b
+        | NONE => unboundBasisError ctx basid
+
+
+      (** Each of the functions below (doSML, doMLB, doBasdec, doBasexp) takes
+        * an environment `env` and returns the basis **produced** by the
+        * element, i.e., only its new definitions. The caller is responsible
+        * for merging this into the environment. This makes scoping
+        * (local-in-end, let-in-end, basis bindings) straightforward: to hide
+        * something, just don't merge it.
+        *)
+
+      fun doSML (ctx: context) (env: basis, path, errFun) : basis * asts =
         let
           val {result = path, used} = expandAndJoin (#dir ctx) path
         in
           if skipBasis andalso List.exists (fn k => k = "SML_LIB") used then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(basis files are skipped)\n")
-            ; (basis, [])
+            ; (emptyBasis, [])
             )
           else if shouldSkip path then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(within a requested skipped path)\n")
-            ; (basis, [])
+            ; (emptyBasis, [])
             )
           else
             let
@@ -148,124 +180,145 @@ struct
                         handle OS.SysErr (msg, _) => errFun msg
 
               val allTokens = Lexer.tokens (#allows ctx) src
+
+              (** Parse in a fresh scope, so that afterwards we can pop it to
+                * recover exactly the fixities declared by this file.
+                *)
               val (infdict, ast) =
-                Parser.parseWithInfdict (#allows ctx) (#fixities basis)
-                  allTokens
+                Parser.parseWithInfdict (#allows ctx)
+                  (InfixDict.newScope (fixitiesOf env)) allTokens
+              val {popped = newFixities, ...} = InfixDict.popScope infdict
 
               val result =
                 { path = path
                 , allows = #allows ctx
-                , infdict = #fixities basis
+                , infdict = fixitiesOf env
                 , lexerOutput = allTokens
                 , parserOutput = ast
                 }
             in
-              ({fixities = infdict}, [result])
+              (Basis {fixities = newFixities, bases = VarDict.empty}, [result])
             end
         end
 
 
-      fun doMLB (ctx: context) (mlbCache, basis, path, errFun) =
+      (** The contents of an .mlb are always elaborated in the empty
+        * environment, so there is no `env` argument here.
+        *)
+      fun doMLB (ctx: context) (mlbCache, path, errFun) :
+        mlb_cache * basis * asts =
         let
           val {result = path, used} = expandAndJoin (#dir ctx) path
         in
           if skipBasis andalso List.exists (fn k => k = "SML_LIB") used then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(basis files are skipped)\n")
-            ; (mlbCache, mergeBases (basis, initialTopLevelBasis), [])
+            ; (mlbCache, initialTopLevelBasis, [])
             )
           else if shouldSkip path then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(within a requested skipped path)\n")
-            ; (mlbCache, basis, [])
+            ; (mlbCache, emptyBasis, [])
             )
+          else if FilePathDict.contains mlbCache path then
+            (mlbCache, FilePathDict.lookup mlbCache path, [])
           else
             let
-              val (mlbCache, basis', asts) =
-                if FilePathDict.contains mlbCache path then
-                  (mlbCache, FilePathDict.lookup mlbCache path, [])
-                else
-                  let
-                    val _ = printErr
-                      ("loading  " ^ FilePath.toUnixPath path ^ "\n")
-                    val mlbSrc = Source.loadFromFile path
-                                 handle OS.SysErr (msg, _) => errFun msg
+              val _ = printErr ("loading  " ^ FilePath.toUnixPath path ^ "\n")
+              val mlbSrc = Source.loadFromFile path
+                           handle OS.SysErr (msg, _) => errFun msg
 
-                    val Ast basdec = MLBParser.parse mlbSrc
+              val Ast basdec = MLBParser.parse mlbSrc
 
-                    val ctx' =
-                      { parents = path :: #parents ctx
-                      , dir = FilePath.dirname path
-                      , allows = defaultAllows
-                      }
+              val ctx' =
+                { parents = path :: #parents ctx
+                , dir = FilePath.dirname path
+                , allows = defaultAllows
+                }
 
-                    val (mlbCache, b, a) =
-                      doBasdec ctx' (mlbCache, emptyBasis, basdec)
-                  in
-                    (FilePathDict.insert mlbCache (path, b), b, a)
-                  end
+              val (mlbCache, b, a) =
+                doBasdec ctx' (mlbCache, emptyBasis, basdec)
             in
-              (mlbCache, mergeBases (basis, basis'), asts)
+              (FilePathDict.insert mlbCache (path, b), b, a)
             end
         end
 
 
       and doBasdec (ctx: context)
-        (mlbCache: mlb_cache, basis: basis, basdec: MLBAst.basdec) :
+        (mlbCache: mlb_cache, env: basis, basdec: MLBAst.basdec) :
         (mlb_cache * basis * asts) =
         case basdec of
           DecPathMLB {path, token} =>
-            doMLB ctx (mlbCache, basis, path, fileErrorHandler ctx path token)
+            doMLB ctx (mlbCache, path, fileErrorHandler ctx path token)
 
         | DecPathSML {path, token} =>
             let
-              val (basis, asts) = doSML ctx
-                (basis, path, fileErrorHandler ctx path token)
+              val (new, asts) = doSML ctx
+                (env, path, fileErrorHandler ctx path token)
             in
-              (mlbCache, basis, asts)
+              (mlbCache, new, asts)
             end
 
         | DecMultiple {elems, ...} =>
             let
-              fun doElem ((mlbCache, basis, asts), basdec) =
+              (** each element sees the definitions of the previous ones *)
+              fun doElem ((mlbCache, new, asts), basdec) =
                 let
-                  val (mlbCache, basis', asts') =
-                    doBasdec ctx (mlbCache, basis, basdec)
+                  val (mlbCache, new', asts') = doBasdec ctx
+                    (mlbCache, mergeBases (env, new), basdec)
                 in
-                  (mlbCache, basis', asts' @ asts)
+                  (mlbCache, mergeBases (new, new'), asts' @ asts)
                 end
             in
-              Seq.iterate doElem (mlbCache, basis, []) elems
+              Seq.iterate doElem (mlbCache, emptyBasis, []) elems
             end
 
         | DecBasis {elems, ...} =>
             let
-              fun doElem ((mlbCache, basis, asts), {basid, eq, basexp}) =
+              (** `basis A = ... and B = ...` is simultaneous: every basexp is
+                * elaborated in the original environment. The only thing
+                * produced is the bindings themselves; in particular, fixities
+                * inside are not visible until the basis is opened.
+                *)
+              fun doElem ((mlbCache, bindings, asts), {basid, eq = _, basexp}) =
                 let
-                  val (mlbCache, basis', asts') =
-                    doBasexp ctx (mlbCache, basis, basexp)
+                  val (mlbCache, b, asts') =
+                    doBasexp ctx (mlbCache, env, basexp)
                 in
-                  (mlbCache, basis', asts' @ asts)
+                  (mlbCache, VarDict.insert bindings (basid, b), asts' @ asts)
                 end
+
+              val (mlbCache, bindings, asts) =
+                Seq.iterate doElem (mlbCache, VarDict.empty, []) elems
             in
-              Seq.iterate doElem (mlbCache, basis, []) elems
+              ( mlbCache
+              , Basis {fixities = InfixDict.empty, bases = bindings}
+              , asts
+              )
+            end
+
+        | DecOpen {elems, ...} =>
+            let
+              val new =
+                Seq.iterate
+                  (fn (new, basid) =>
+                     mergeBases (new, lookupBasis ctx env basid)) emptyBasis
+                  elems
+            in
+              (mlbCache, new, [])
             end
 
         | DecLocalInEnd {basdec1, basdec2, ...} =>
             let
-              (** create new scopes to then later pop and reconstruct, which
-                * effectively hides any exports of basdec1
+              (** basdec1 is visible within basdec2, but only the definitions
+                * of basdec2 are produced.
                 *)
-              val basis = newScope basis
-              val (mlbCache, basis, asts1) =
-                doBasdec ctx (mlbCache, basis, basdec1)
-              val basis = newScope basis
-              val (mlbCache, basis, asts2) =
-                doBasdec ctx (mlbCache, basis, basdec2)
-              val {old = basis, popped = newBasis} = popScope basis
-              val {old = basis, ...} = popScope basis
+              val (mlbCache, new1, asts1) =
+                doBasdec ctx (mlbCache, env, basdec1)
+              val (mlbCache, new2, asts2) = doBasdec ctx
+                (mlbCache, mergeBases (env, new1), basdec2)
             in
-              (mlbCache, mergeBases (basis, newBasis), asts2 @ asts1)
+              (mlbCache, new2, asts2 @ asts1)
             end
 
         | DecAnn {basdec, annotations, ...} =>
@@ -277,34 +330,29 @@ struct
                     ParseAnnotations.modifyAllows (#allows ctx) annotations
                 }
             in
-              doBasdec ctx' (mlbCache, basis, basdec)
+              doBasdec ctx' (mlbCache, env, basdec)
             end
 
-        | _ => (mlbCache, basis, [])
+        (** structure/signature/functor bindings, prims, and empty decs have
+          * no impact on parsing.
+          *)
+        | _ => (mlbCache, emptyBasis, [])
 
 
-      and doBasexp ctx (mlbCache, basis, basexp) =
+      and doBasexp ctx (mlbCache, env, basexp) : mlb_cache * basis * asts =
         case basexp of
-          BasEnd {basdec, ...} => doBasdec ctx (mlbCache, basis, basdec)
+          BasEnd {basdec, ...} => doBasdec ctx (mlbCache, env, basdec)
+
+        | Ident basid => (mlbCache, lookupBasis ctx env basid, [])
 
         | LetInEnd {basdec, basexp, ...} =>
             let
-              (** create new scopes to then later pop and reconstruct, which
-                * effectively hides any exports of basdec
-                *)
-              val basis = newScope basis
-              val (mlbCache, basis, asts1) =
-                doBasdec ctx (mlbCache, basis, basdec)
-              val basis = newScope basis
-              val (mlbCache, basis, asts2) =
-                doBasexp ctx (mlbCache, basis, basexp)
-              val {old = basis, popped = newBasis} = popScope basis
-              val {old = basis, ...} = popScope basis
+              val (mlbCache, new1, asts1) = doBasdec ctx (mlbCache, env, basdec)
+              val (mlbCache, new2, asts2) = doBasexp ctx
+                (mlbCache, mergeBases (env, new1), basexp)
             in
-              (mlbCache, mergeBases (basis, newBasis), asts2 @ asts1)
+              (mlbCache, new2, asts2 @ asts1)
             end
-
-        | _ => (mlbCache, basis, [])
 
 
       fun topLevelError msg =
@@ -316,14 +364,12 @@ struct
 
       val emptyCache = FilePathDict.empty
 
-      val initialBasis = if skipBasis then initialTopLevelBasis else emptyBasis
-
       val (_, _, asts) =
         doMLB
           { parents = []
           , dir = FilePath.fromUnixPath "."
           , allows = defaultAllows
-          } (emptyCache, initialBasis, mlbPath, topLevelError)
+          } (emptyCache, mlbPath, topLevelError)
     in
       Seq.fromRevList asts
     end

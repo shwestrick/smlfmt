@@ -1,0 +1,5 @@
+(* a later basis that sets an identifier nonfix overrides an earlier infix *)
+$(SML_LIB)/basis/basis.mlb
+mlb-fixity/infixes.mlb
+mlb-fixity/nonfixes.mlb
+mlb-fixity/uses-nonfix.sml

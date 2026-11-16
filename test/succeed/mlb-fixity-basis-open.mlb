@@ -1,0 +1,6 @@
+(* opening a basis brings its fixities into scope *)
+$(SML_LIB)/basis/basis.mlb
+basis I = bas mlb-fixity/infixes.sml end
+basis J = I
+open J
+mlb-fixity/uses-infix.sml

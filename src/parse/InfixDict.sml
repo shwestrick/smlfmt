@@ -106,7 +106,15 @@ struct
   fun setNonfix d tok =
     D.insert (List.hd d) (Token.toString tok, Nonfix) :: List.tl d
 
-  fun merge (d1, d2) = d2 @ d1
+  (** Collapse all scopes into one. Newer scopes shadow older ones. *)
+  fun flatten (d: t) : fixity D.t =
+    List.foldr (fn (newer, older) => D.unionWith #2 (older, newer)) D.empty d
+
+  (** Add everything from d2 on top of d1, preserving the scope structure of
+    * d1: the entries of d2 all land in the innermost scope of d1.
+    *)
+  fun merge (d1, d2) =
+    D.unionWith #2 (List.hd d1, flatten d2) :: List.tl d1
 
   fun lookupPrecedence (d: t) tok =
     case find d tok of

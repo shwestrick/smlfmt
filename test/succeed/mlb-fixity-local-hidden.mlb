@@ -1,0 +1,9 @@
+(* fixities declared in the `local` part must be hidden, even when an .mlb is
+ * included after the .sml that declares them *)
+$(SML_LIB)/basis/basis.mlb
+local
+  mlb-fixity/infixes.sml
+  mlb-fixity/empty.mlb
+in
+end
+mlb-fixity/uses-nonfix.sml

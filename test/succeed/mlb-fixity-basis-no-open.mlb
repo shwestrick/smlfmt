@@ -1,0 +1,4 @@
+(* binding a basis does not bring its fixities into scope *)
+$(SML_LIB)/basis/basis.mlb
+basis I = bas mlb-fixity/infixes.sml end
+mlb-fixity/uses-nonfix.sml
