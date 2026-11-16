@@ -522,15 +522,27 @@ struct
             if isSMLReserved Token.Semicolon i then (i + 1, SOME (tok i))
             else (i, NONE)
 
-          fun continue i = check MLBToken.isBasDecStartToken i
+          fun continue i =
+            check MLBToken.isBasDecStartToken i
+            orelse isSMLReserved Token.Semicolon i
 
-          (** While we see a basdec start-token, parse pairs of
+          (** A semicolon that doesn't immediately follow a dec (for example
+            * at the start of a sequence, or after another semicolon) is
+            * permitted. We record it as an empty dec with that delimiter.
+            *)
+          fun parse_decAndMaybeSemicolon i =
+            if isSMLReserved Token.Semicolon i then
+              (i + 1, (MLBAst.DecEmpty, SOME (tok i)))
+            else
+              ParserCombinators.two (parse_exactlyOneDec, parse_maybeSemicolon)
+                i
+
+          (** While we see a basdec start-token or a semicolon, parse pairs of
             *   (dec, semicolon option)
             *)
           val (i, basdecs) =
             ParserCombinators.zeroOrMoreWhile continue
-              (ParserCombinators.two (parse_exactlyOneDec, parse_maybeSemicolon))
-              i
+              parse_decAndMaybeSemicolon i
 
           fun makeDecMultiple () =
             MLBAst.DecMultiple

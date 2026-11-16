@@ -1,0 +1,7 @@
+(* semicolons are optional separators, and may be repeated or appear without
+ * a preceding declaration *)
+;
+$(SML_LIB)/basis/basis.mlb;;
+local ; in mlb-syntax/a.sml ; ; mlb-syntax/a.sml end;
+basis B = bas ; end
+ann "allowOptBar true" in ;; end
