@@ -1,0 +1,4 @@
+(* MLton accepts .ML as an extension for SML source files *)
+$(SML_LIB)/basis/basis.mlb
+mlb-syntax/upper.ML
+"mlb-syntax/upper.ML"

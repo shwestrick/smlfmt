@@ -142,7 +142,7 @@ struct
       (** Paths are strange. You really could see anything... the only
         * saving grace here is that MLBs seem to require that paths end
         * in a valid extension, which for now I'm going to restrict to:
-        *   .mlb .sml .sig .fun
+        *   .mlb .sml .sig .fun .ML
         *)
       and loop_maybePath {start} i =
         if check LexUtils.isValidUnquotedPathChar i then
@@ -155,7 +155,7 @@ struct
               error
                 { pos = src
                 , what = "Missing or invalid file extension in path."
-                , explain = SOME "Valid extensions are: .mlb .sml .sig .fun"
+                , explain = SOME "Valid extensions are: .mlb .sml .sig .fun .ML"
                 }
 
         else

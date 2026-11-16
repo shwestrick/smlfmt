@@ -289,11 +289,12 @@ struct
           | SOME "sml" => smlCase ()
           | SOME "sig" => smlCase ()
           | SOME "fun" => smlCase ()
+          | SOME "ML" => smlCase ()
           | _ =>
               ParserUtils.error
                 { pos = MLBToken.getSource thisTok
                 , what = "Missing or invalid file extension in path."
-                , explain = SOME "Valid extensions are: .mlb .sml .sig .fun"
+                , explain = SOME "Valid extensions are: .mlb .sml .sig .fun .ML"
                 }
         end
 

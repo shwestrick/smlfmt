@@ -148,6 +148,7 @@ struct
     | SOME ".sml" => SOME (make src SMLPath)
     | SOME ".sig" => SOME (make src SMLPath)
     | SOME ".fun" => SOME (make src SMLPath)
+    | SOME ".ML" => SOME (make src SMLPath)
     | _ => NONE
 
 
