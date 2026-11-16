@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-import argparse, sys, os, json, subprocess, errno
+import argparse, sys, os, json, subprocess, errno, shlex
 
 def get_git_root():
   return subprocess.Popen(['git', 'rev-parse', '--show-toplevel'],
@@ -32,8 +32,19 @@ info('built parser successfully')
 
 MAIN = os.path.join(ROOT, 'smlfmt')
 
+# A test can supply extra command-line arguments in a file alongside it named
+# `<test>.args`, for example `foo.mlb.args` for the test `foo.mlb`. Within
+# this file, `{dir}` is replaced by the directory containing the test.
+def extra_args(path):
+  args_path = path + '.args'
+  if not os.path.isfile(args_path):
+    return []
+  with open(args_path) as f:
+    contents = f.read()
+  return shlex.split(contents.replace('{dir}', os.path.dirname(path)))
+
 def run_test(path, expect_success=True):
-  cmd = [MAIN, '--preview-only', '--safety-check', path]
+  cmd = [MAIN, '--preview-only', '--safety-check'] + extra_args(path) + [path]
   process = \
     subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
   out, err = process.communicate()

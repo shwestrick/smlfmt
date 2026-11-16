@@ -1,0 +1,7 @@
+(* The basis identifier I is bound by an .mlb which is skipped (see the .args
+ * file alongside this test). Opening it should not be an error. *)
+$(SML_LIB)/basis/basis.mlb
+mlb-skip/binds-basis.mlb
+open I
+basis J = I
+basic-fun-dec.sml

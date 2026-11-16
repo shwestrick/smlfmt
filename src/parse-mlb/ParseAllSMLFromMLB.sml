@@ -145,10 +145,17 @@ struct
                 | [] => "(unknown)"))
           }
 
+      (** If the user asked us to skip an .mlb, then we don't know which basis
+        * identifiers it would have bound. So, after skipping one, we have to
+        * be lenient about basis identifiers that appear to be unbound.
+        *)
+      val skippedSomeMLB = ref false
+
       fun lookupBasis ctx (env: basis) basid =
         case VarDict.find (basesOf env) basid of
           SOME b => b
-        | NONE => unboundBasisError ctx basid
+        | NONE =>
+            if !skippedSomeMLB then emptyBasis else unboundBasisError ctx basid
 
 
       (** Each of the functions below (doSML, doMLB, doBasdec, doBasexp) takes
@@ -218,6 +225,7 @@ struct
           else if shouldSkip path then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(within a requested skipped path)\n")
+            ; skippedSomeMLB := true
             ; (mlbCache, emptyBasis, [])
             )
           else if FilePathDict.contains mlbCache path then
