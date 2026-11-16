@@ -43,10 +43,23 @@ def extra_args(path):
     contents = f.read()
   return shlex.split(contents.replace('{dir}', os.path.dirname(path)))
 
+# Similarly, a test can override environment variables with a file named
+# `<test>.env`, containing lines of the form `KEY=VALUE`.
+def test_env(path):
+  env = dict(os.environ)
+  env_path = path + '.env'
+  if os.path.isfile(env_path):
+    with open(env_path) as f:
+      for line in f.read().splitlines():
+        if '=' in line:
+          key, value = line.split('=', 1)
+          env[key.strip()] = value.strip()
+  return env
+
 def run_test(path, expect_success=True):
   cmd = [MAIN, '--preview-only', '--safety-check'] + extra_args(path) + [path]
-  process = \
-    subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+  process = subprocess.Popen(cmd, stdout=subprocess.PIPE,
+    stderr=subprocess.PIPE, env=test_env(path))
   out, err = process.communicate()
   succeeded = (process.returncode == 0)
   okay = (expect_success == succeeded)

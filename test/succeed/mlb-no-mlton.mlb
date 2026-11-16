@@ -1,0 +1,7 @@
+(* This test runs with an empty PATH (see the .env file alongside it), so
+ * mlton can't be found and $(SML_LIB) is not in the path map. The basis
+ * library should nevertheless be recognized, skipped, and provide the
+ * top-level fixities. *)
+$(SML_LIB)/basis/basis.mlb
+"$(SML_LIB)/basis/mlton.mlb"
+mlb-sml-lib/uses-cons.sml

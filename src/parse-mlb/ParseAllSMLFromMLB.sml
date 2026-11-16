@@ -158,6 +158,18 @@ struct
             if !skippedSomeMLB then emptyBasis else unboundBasisError ctx basid
 
 
+      (** A path is within the libraries distributed with MLton if it mentions
+        * the path variable SML_LIB. Usually we see this as one of the
+        * variables used when expanding the path. But if SML_LIB isn't in the
+        * path map (for example, if MLton isn't installed and so we couldn't
+        * ask it for the path map) then it is left in the path unexpanded.
+        *)
+      fun isInSMLLib (path, used) =
+        List.exists (fn k => k = "SML_LIB") used
+        orelse
+        List.exists (String.isSubstring "$(SML_LIB)") (FilePath.toFields path)
+
+
       (** We don't look inside of the libraries distributed with MLton, so we
         * need to know which of them export the standard top-level fixity
         * declarations (infix 7 * / div mod, etc). These are the ones that do,
@@ -192,7 +204,7 @@ struct
         let
           val {result = path, used} = expandAndJoin (#dir ctx) path
         in
-          if skipBasis andalso List.exists (fn k => k = "SML_LIB") used then
+          if skipBasis andalso isInSMLLib (path, used) then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(basis files are skipped)\n")
             ; (emptyBasis, [])
@@ -240,7 +252,7 @@ struct
           val {result = path, used} = expandAndJoin (#dir ctx) path
         in
           if
-            skipBasis andalso List.exists (fn k => k = "SML_LIB") used
+            skipBasis andalso isInSMLLib (path, used)
           then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(basis files are skipped)\n")
