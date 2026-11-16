@@ -1,0 +1,6 @@
+(* The directory mlb-normalize/skipped is skipped (see the .args file
+ * alongside this test). The path below passes through that directory but
+ * refers to a file outside of it, so the file must not be skipped. It doesn't
+ * parse, and so this test should fail. *)
+$(SML_LIB)/basis/basis.mlb
+$(TEST_DIR)/mlb-normalize/skipped/../broken.sml

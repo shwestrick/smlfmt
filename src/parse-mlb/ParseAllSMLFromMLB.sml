@@ -108,10 +108,14 @@ struct
         let
           val {result = path, used} = MLtonPathMap.expandPath pathmap path
         in
+          (** Always normalize, so that there is exactly one way of writing
+            * each path. We rely on this for the cache of .mlb files, for
+            * detecting cycles, and for checking against the skipped paths.
+            *)
           { used = used
-          , result =
-              if FilePath.isAbsolute path then path
-              else FilePath.normalize (FilePath.join (relativeDir, path))
+          , result = FilePath.normalize
+              (if FilePath.isAbsolute path then path
+               else FilePath.join (relativeDir, path))
           }
         end
 

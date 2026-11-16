@@ -1,0 +1,1 @@
+-mlb-path-var 'TEST_DIR {dir}' -skip {dir}/mlb-normalize/broken.sml
