@@ -158,6 +158,28 @@ struct
             if !skippedSomeMLB then emptyBasis else unboundBasisError ctx basid
 
 
+      (** We don't look inside of the libraries distributed with MLton, so we
+        * need to know which of them export the standard top-level fixity
+        * declarations (infix 7 * / div mod, etc). These are the ones that do,
+        * all within $(SML_LIB)/basis/. Other libraries (for example
+        * $(SML_LIB)/basis/mlton.mlb) do not export any fixities.
+        *)
+      val basisLibsWithTopLevelFixities =
+        [ "basis.mlb"
+        , "basis-1997.mlb"
+        , "basis-2002.mlb"
+        , "default.mlb"
+        , "infixes.mlb"
+        , "pervasive.mlb"
+        ]
+
+      fun exportsTopLevelFixities path =
+        case List.rev (FilePath.toFields path) of
+          name :: "basis" :: _ =>
+            List.exists (fn n => n = name) basisLibsWithTopLevelFixities
+        | _ => false
+
+
       (** Each of the functions below (doSML, doMLB, doBasdec, doBasexp) takes
         * an environment `env` and returns the basis **produced** by the
         * element, i.e., only its new definitions. The caller is responsible
@@ -220,7 +242,11 @@ struct
           if skipBasis andalso List.exists (fn k => k = "SML_LIB") used then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(basis files are skipped)\n")
-            ; (mlbCache, initialTopLevelBasis, [])
+            ; ( mlbCache
+              , if exportsTopLevelFixities path then initialTopLevelBasis
+                else emptyBasis
+              , []
+              )
             )
           else if shouldSkip path then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")

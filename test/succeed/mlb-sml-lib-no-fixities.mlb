@@ -1,0 +1,5 @@
+(* not every library from $(SML_LIB) exports the top-level fixities *)
+$(SML_LIB)/basis/mlton.mlb
+$(SML_LIB)/basis/unsafe.mlb
+$(SML_LIB)/smlnj-lib/Util/smlnj-lib.mlb
+mlb-sml-lib/defines-o.sml

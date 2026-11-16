@@ -1,0 +1,4 @@
+(* the basis library is not the only one that exports the top-level fixities *)
+local $(SML_LIB)/basis/default.mlb in mlb-sml-lib/uses-cons.sml end
+local $(SML_LIB)/basis/basis-1997.mlb in mlb-sml-lib/uses-cons.sml end
+local $(SML_LIB)/basis/basis-2002.mlb in mlb-sml-lib/uses-cons.sml end
