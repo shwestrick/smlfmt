@@ -1,0 +1,6 @@
+(* comments may immediately follow a path, keyword, or identifier *)
+$(SML_LIB)/basis/basis.mlb(* here *)
+mlb-syntax/a.sml(* and here *)mlb-syntax/a.sml
+basis(**)B(**)=(**)bas(**)mlb-syntax/a.sml(**)end
+ann(**)"allowOptBar true"(**)in(**)end
+local(**)open(**)B(**)in(**)end

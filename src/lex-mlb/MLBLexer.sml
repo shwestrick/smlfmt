@@ -76,47 +76,36 @@ struct
           get (i + j) = String.sub (str, j))
 
 
+      (** Parentheses are valid in paths, e.g. $(SML_LIB), but the start of
+        * a comment always terminates a path (or keyword, or identifier).
+        *)
+      fun isPathCharAt i =
+        check LexUtils.isValidUnquotedPathChar i andalso not (isString "(*" i)
+
+
       fun loop_toplevel i =
-        if
-          isEndOfFileAt i
-        then
+        if isEndOfFileAt i then
           NONE
 
-        else if
-          isString "(*" i
-        then
+        else if isString "(*" i then
           expectSMLToken Token.isComment (sliceFrom i)
 
-        else if
-          is #"\"" i
-        then
+        else if is #"\"" i then
           expectSMLToken Token.isStringConstant (sliceFrom i)
 
-        else if
-          isString "bas" i
-        then
+        else if isString "bas" i then
           loop_after_bas (i + 3)
 
-        else if
-          isString "ann" i
-          andalso not (check LexUtils.isValidUnquotedPathChar (i + 3))
-        then
+        else if isString "ann" i andalso not (isPathCharAt (i + 3)) then
           success (mkr MLBToken.Ann (i, i + 3))
 
-        else if
-          isString "_prim" i
-          andalso not (check LexUtils.isValidUnquotedPathChar (i + 5))
-        then
+        else if isString "_prim" i andalso not (isPathCharAt (i + 5)) then
           success (mkr MLBToken.UnderscorePrim (i, i + 5))
 
-        else if
-          check LexUtils.isValidUnquotedPathChar i
-        then
+        else if isPathCharAt i then
           loop_maybePath {start = i} (i + 1)
 
-        else if
-          check Char.isSpace i
-        then
+        else if check Char.isSpace i then
           loop_toplevel (i + 1)
 
         else
@@ -127,16 +116,14 @@ struct
         *    ^
         *)
       and loop_after_bas i =
-        if
-          isString "is" i
-          andalso not (check LexUtils.isValidUnquotedPathChar (i + 2))
-        then success (mkr MLBToken.Basis (i - 3, i + 2))
+        if isString "is" i andalso not (isPathCharAt (i + 2)) then
+          success (mkr MLBToken.Basis (i - 3, i + 2))
 
-        else if
-          not (check LexUtils.isValidUnquotedPathChar i)
-        then success (mkr MLBToken.Bas (i - 3, i))
+        else if not (isPathCharAt i) then
+          success (mkr MLBToken.Bas (i - 3, i))
 
-        else loop_maybePath {start = i - 3} i
+        else
+          loop_maybePath {start = i - 3} i
 
 
       (** Paths are strange. You really could see anything... the only
@@ -145,7 +132,7 @@ struct
         *   .mlb .sml .sig .fun .ML
         *)
       and loop_maybePath {start} i =
-        if check LexUtils.isValidUnquotedPathChar i then
+        if isPathCharAt i then
           loop_maybePath {start = start} (i + 1)
 
         else if Util.exists (start, i) (fn j => is #"." j orelse is #"/" j) then
