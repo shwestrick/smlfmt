@@ -19,6 +19,10 @@ sig
 
   (** Eliminates redundant fields, e.g.
     *    ./path/./to/the/../file    ==>    path/to/file
+    * An absolute path stays absolute: the parent of the root is the root, so
+    *    /../path/to/file           ==>    /path/to/file
+    * and a relative path keeps any leading `..`, e.g.
+    *    path/../../file            ==>    ../file
     *)
   val normalize: filepath -> filepath
 
@@ -64,14 +68,35 @@ struct
       [] => raise Fail "FilePath bug (basename: empty path)"
     | name :: _ => [name]
 
-  fun normalize (fields: filepath) =
+  fun normalize (path: filepath) =
     let
-      fun addParent (".", fields) = fields
-        | addParent ("..", fields) = ".." :: fields
-        | addParent (_, ".." :: fields) = fields
-        | addParent (parent, fields) = parent :: fields
+      (** An absolute path has the empty string as its first field. *)
+      val (isAbs, fields) =
+        case toFields path of
+          "" :: rest => (true, rest)
+        | fields => (false, fields)
+
+      (** `kept` is the fields kept so far, in reverse order. *)
+      fun add (field, kept) =
+        case (field, kept) of
+          (".", _) => kept
+        (** an empty field comes from a repeated or trailing slash *)
+        | ("", _) => kept
+        | ("..", ".." :: _) => ".." :: kept
+        | ("..", _ :: kept') => kept'
+        (** The parent of the root is the root. But for a relative path,
+          * we have to remember to go up.
+          *)
+        | ("..", []) => if isAbs then [] else [".."]
+        | _ => field :: kept
+
+      val kept = List.foldl add [] fields
     in
-      List.rev (List.foldl addParent (basename fields) (dirname fields))
+      case (isAbs, kept) of
+        (true, []) => ["", ""]
+      | (true, _) => kept @ [""]
+      | (false, []) => ["."]
+      | (false, _) => kept
     end
 
   fun sameFile (fp1, fp2) =

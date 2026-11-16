@@ -1,0 +1,7 @@
+(* The file broken.sml doesn't parse, so this test only succeeds if it is
+ * skipped. The -skip path (see the .args file alongside this test) is an
+ * absolute path which begins by going up from the root: /../../path/to/file.
+ * It has to remain an absolute path when normalized. *)
+$(SML_LIB)/basis/basis.mlb
+mlb-normalize/okay.sml
+mlb-normalize/broken.sml
