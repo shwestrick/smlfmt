@@ -1,0 +1,6 @@
+(* annotations are applied left-to-right: here, the later allowOptBar
+ * overrides the earlier allowSuccessorML *)
+$(SML_LIB)/basis/basis.mlb
+ann "allowSuccessorML true" "allowOptBar false" in
+  mlb-ann-order/opt-bar.sml
+end

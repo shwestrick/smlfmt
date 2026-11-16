@@ -91,16 +91,11 @@ struct
     end
 
 
-  fun applyGeneralAnn (allows, ann) =
+  fun applyAnn (allows, ann) =
     case getElems ann of
       ["allowSuccessorML", "true"] => allowSuccessorML allows true
     | ["allowSuccessorML", "false"] => allowSuccessorML allows false
-    | _ => allows
-
-
-  fun applySpecificAnn (allows, ann) =
-    case getElems ann of
-      ["allowOptBar", "true"] => allowOptBar allows true
+    | ["allowOptBar", "true"] => allowOptBar allows true
     | ["allowOptBar", "false"] => allowOptBar allows false
     | ["allowOrPats", "true"] => allowOrPats allows true
     | ["allowOrPats", "false"] => allowOrPats allows false
@@ -114,7 +109,11 @@ struct
     | _ => allows
 
 
+  (** Annotations are applied in order, left to right. For example,
+    *   ann "allowOptBar false" "allowSuccessorML true" in ... end
+    * enables the optional bar syntax, whereas the other order disables it.
+    *)
   fun modifyAllows allows anns =
-    Seq.iterate applySpecificAnn (Seq.iterate applyGeneralAnn allows anns) anns
+    Seq.iterate applyAnn allows anns
 
 end
