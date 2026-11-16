@@ -1,0 +1,6 @@
+(* The basis identifier I is bound by an .mlb which is skipped (see the .args
+ * file alongside this test). A skipped file is treated as though it wasn't
+ * mentioned at all, so I is unbound, and opening it is an error. *)
+$(SML_LIB)/basis/basis.mlb
+mlb-skip/binds-basis.mlb
+open I

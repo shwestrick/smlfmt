@@ -197,17 +197,10 @@ struct
                 | [] => "(unknown)"))
           }
 
-      (** If the user asked us to skip an .mlb, then we don't know which basis
-        * identifiers it would have bound. So, after skipping one, we have to
-        * be lenient about basis identifiers that appear to be unbound.
-        *)
-      val skippedSomeMLB = ref false
-
       fun lookupBasis ctx (env: basis) basid =
         case VarDict.find (basesOf env) basid of
           SOME b => b
-        | NONE =>
-            if !skippedSomeMLB then emptyBasis else unboundBasisError ctx basid
+        | NONE => unboundBasisError ctx basid
 
 
       (** A path is within the libraries distributed with MLton if it mentions
@@ -244,7 +237,12 @@ struct
         | _ => false
 
 
-      (** Each of the functions below (doSML, doMLB, doBasdec, doBasexp) takes
+      (** A skipped path (either a basis file, or one the user asked us to
+        * skip) is treated as though it wasn't mentioned at all: we don't
+        * load it, and it contributes nothing. The one exception is that the
+        * basis library provides the top-level fixities.
+        *
+        * Each of the functions below (doSML, doMLB, doBasdec, doBasexp) takes
         * an environment `env` and returns the basis **produced** by the
         * element, i.e., only its new definitions. The caller is responsible
         * for merging this into the environment. This makes scoping
@@ -319,7 +317,6 @@ struct
           then
             ( printErr ("skipping " ^ FilePath.toUnixPath path ^ "\n")
             ; printErr ("(within a requested skipped path)\n")
-            ; skippedSomeMLB := true
             ; (mlbCache, emptyBasis, [])
             )
           else if
