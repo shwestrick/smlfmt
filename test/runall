@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-import argparse, sys, os, json, subprocess, errno, shlex
+import argparse, sys, os, json, subprocess, errno, shlex, tempfile
 
 def get_git_root():
   return subprocess.Popen(['git', 'rev-parse', '--show-toplevel'],
@@ -29,6 +29,13 @@ info('building parser...')
 MAKE_CMD = ['make', '-C', ROOT, 'smlfmt']
 run_must_succeed(MAKE_CMD)
 info('built parser successfully')
+
+info('checking FilePath prefix matching...')
+with tempfile.TemporaryDirectory(prefix='smlfmt-test-') as unit_dir:
+  unit_exe = os.path.join(unit_dir, 'file-path')
+  run_must_succeed(['mlton', '-output', unit_exe,
+    os.path.join(ROOT, 'test', 'unit', 'file-path.mlb')])
+  run_must_succeed([unit_exe])
 
 MAIN = os.path.join(ROOT, 'smlfmt')
 

@@ -109,7 +109,14 @@ struct
         | loop (x :: xs, y :: ys) =
             x = y andalso loop (xs, ys)
     in
-      loop (List.rev a, List.rev b)
+      case (List.rev a, List.rev b) of
+      (** The root's final empty field isn't a directory component. *)
+        (["", ""], "" :: _) => true
+      (** The current directory contains relative paths that don't escape
+        * through a leading parent component.
+        *)
+      | (["."], first :: _) => first <> "" andalso first <> ".."
+      | fields => loop fields
     end
 
   fun join (fields1, fields2) = fields2 @ fields1
